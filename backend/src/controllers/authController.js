@@ -56,7 +56,12 @@ exports.login = async (req, res, next) => {
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Please provide email and password' });
     }
-    const user = await User.findOne({ email }).select('+password').populate('organizationId');
+    const normalizedEmail = email.trim().toLowerCase();
+    let user = await User.findOne({ email: normalizedEmail }).select('+password').populate('organizationId');
+    if (!user) {
+      // Fallback query if exact match fails
+      user = await User.findOne({ email: new RegExp(`^${email.trim()}$`, 'i') }).select('+password').populate('organizationId');
+    }
     if (!user || !(await user.matchPassword(password))) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }

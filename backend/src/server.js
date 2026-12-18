@@ -28,9 +28,16 @@ connectDB();
 
 const app = express();
 const server = http.createServer(app);
+const defaultOrigins = ['http://localhost:3000', 'http://localhost:5173'];
+const frontendUrlEnv = process.env.FRONTEND_URL;
+
+const allowedOrigins = frontendUrlEnv
+  ? Array.from(new Set([...defaultOrigins, ...frontendUrlEnv.split(',').map(url => url.trim())]))
+  : defaultOrigins;
+
 const io = new Server(server, {
   cors: {
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin: allowedOrigins,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
     credentials: true
   }
@@ -39,7 +46,7 @@ const io = new Server(server, {
 global.io = io;
 
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  origin: allowedOrigins,
   credentials: true
 }));
 app.use(express.json());
