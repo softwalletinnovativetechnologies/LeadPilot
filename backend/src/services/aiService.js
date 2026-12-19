@@ -69,6 +69,126 @@ class AIService {
   /**
    * 1. AI Lead Scoring
    */
+  /**
+   * Predictive Lead Scoring Engine (Prompt 2 Implementation)
+   */
+  async getPredictiveScore(leadId, organizationId) {
+    const lead = await Lead.findOne({ _id: leadId, organizationId });
+    if (!lead) throw new Error('Lead not found or tenant mismatch');
+
+    const tasks = await Task.find({ relatedLead: leadId, organizationId });
+    const proposals = await Proposal.find({ leadId, organizationId });
+
+    let profileScore = 0;
+    const positiveSignals = [];
+    const negativeSignals = [];
+    const missingInformation = [];
+
+    if (lead.companyName || lead.company) {
+      profileScore += 6;
+      positiveSignals.push(`Company specified: ${lead.companyName || lead.company}`);
+    } else {
+      missingInformation.push('Company name is missing');
+    }
+
+    if (lead.industry) {
+      profileScore += 5;
+      positiveSignals.push(`Industry target identified: ${lead.industry}`);
+    } else {
+      missingInformation.push('Industry classification missing');
+    }
+
+    if (lead.designation) {
+      profileScore += 5;
+      positiveSignals.push(`Decision-making role identified: ${lead.designation}`);
+    } else {
+      missingInformation.push('Job title missing');
+    }
+
+    if (lead.leadSource || lead.source) {
+      profileScore += 4;
+      positiveSignals.push(`Acquisition channel: ${lead.leadSource || lead.source}`);
+    }
+
+    let engagementScore = 0;
+    const completedTasks = tasks.filter(t => t.status === 'completed');
+    if (completedTasks.length > 0) {
+      engagementScore += Math.min(15, completedTasks.length * 5);
+      positiveSignals.push(`${completedTasks.length} completed interaction task(s)`);
+    } else {
+      engagementScore += 2;
+      negativeSignals.push('No completed sales tasks');
+    }
+    if (lead.notes?.length > 0) {
+      engagementScore += 10;
+      positiveSignals.push(`${lead.notes.length} CRM note(s) recorded`);
+    } else {
+      negativeSignals.push('Zero CRM notes recorded');
+    }
+
+    let pipelineScore = 0;
+    const status = (lead.leadStatus || lead.status || 'new').toLowerCase();
+    if (['won', 'converted'].includes(status) || lead.isConverted) {
+      pipelineScore = 20;
+      positiveSignals.push('Deal successfully won');
+    } else if (status === 'proposal') {
+      pipelineScore = 18;
+      positiveSignals.push('Active proposal stage');
+    } else {
+      pipelineScore = 10;
+      positiveSignals.push(`Pipeline stage: ${status}`);
+    }
+
+    let intentScore = 0;
+    if (lead.interestedProductService) {
+      intentScore += 12;
+      positiveSignals.push(`Product interest: ${lead.interestedProductService}`);
+    } else {
+      missingInformation.push('Product requirement');
+    }
+    if (proposals.length > 0) {
+      intentScore += 13;
+      positiveSignals.push(`${proposals.length} proposal(s) created`);
+    } else {
+      intentScore += 5;
+    }
+
+    let responsivenessScore = 0;
+    const now = new Date();
+    const days = Math.floor((now - new Date(lead.lastContactedDate || lead.createdAt)) / (1000 * 60 * 60 * 24));
+    if (days <= 3) {
+      responsivenessScore = 10;
+      positiveSignals.push(`Recent contact (${days} days ago)`);
+    } else {
+      responsivenessScore = 4;
+      negativeSignals.push(`Inactivity: ${days} days since last contact`);
+      missingInformation.push('Recent prospect interaction');
+    }
+
+    const predictiveScore = Math.min(100, Math.max(0, profileScore + engagementScore + pipelineScore + intentScore + responsivenessScore));
+    let classification = predictiveScore >= 75 ? 'HOT' : predictiveScore >= 50 ? 'WARM' : 'COLD';
+    const conversionProbabilityEstimate = `${Math.min(95, Math.max(5, Math.round(predictiveScore * 0.95)))}%`;
+
+    lead.aiScore = predictiveScore;
+    await lead.save();
+
+    return {
+      leadId: lead._id,
+      leadName: lead.name,
+      company: lead.companyName || lead.company || 'Not specified',
+      score: predictiveScore,
+      classification,
+      conversionProbabilityEstimate,
+      positiveSignals,
+      negativeSignals,
+      missingInformation,
+      recommendedAction: classification === 'HOT' ? 'Follow up on closing steps' : classification === 'WARM' ? 'Arrange product demo' : 'Re-engage prospect',
+      scoringMethod: 'Heuristic Multi-Factor Predictive Scoring Model',
+      explanation: `Calculated via Profile (${profileScore}/20), Engagement (${engagementScore}/25), Pipeline (${pipelineScore}/20), Intent (${intentScore}/25), Responsiveness (${responsivenessScore}/10).`,
+      lastScoredAt: new Date()
+    };
+  }
+
   async scoreLead(leadId, organizationId) {
     const lead = await Lead.findOne({ _id: leadId, organizationId });
     if (!lead) throw new Error('Lead not found or tenant mismatch');

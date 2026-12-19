@@ -6,7 +6,7 @@ const { checkSubscriptionStatus, checkUserLimit } = require('../../middleware/sa
 
 router.get('/profile', protect, checkSubscriptionStatus, orgController.getOrganizationProfile);
 router.put('/settings', protect, checkSubscriptionStatus, authorize('ORG_ADMIN', 'SUPER_ADMIN'), orgController.updateOrganizationSettings);
-router.get('/members', protect, checkSubscriptionStatus, orgController.getMembers);
+router.get('/team', protect, checkSubscriptionStatus, orgController.getMembers);
 router.post('/invite', protect, checkSubscriptionStatus, authorize('ORG_ADMIN', 'SALES_MANAGER'), checkUserLimit, orgController.inviteMember);
 router.post('/accept-invitation', orgController.acceptInvitation);
 router.delete('/members/:id', protect, checkSubscriptionStatus, authorize('ORG_ADMIN'), orgController.removeMember);

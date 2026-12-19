@@ -43,6 +43,18 @@ describe('AI Sales Assistant Service & Tenant Isolation Unit Tests', () => {
     expect(result.priorityLevel).toBeDefined();
   });
 
+  test('Predictive lead scoring engine calculates HOT/WARM/COLD classification and factors', async () => {
+    const res = await aiService.getPredictiveScore(testLeadId, orgId);
+    expect(res).toBeDefined();
+    expect(typeof res.score).toBe('number');
+    expect(['HOT', 'WARM', 'COLD']).toContain(res.classification);
+    expect(Array.isArray(res.positiveSignals)).toBe(true);
+    expect(Array.isArray(res.negativeSignals)).toBe(true);
+    expect(Array.isArray(res.missingInformation)).toBe(true);
+    expect(typeof res.conversionProbabilityEstimate).toBe('string');
+    expect(typeof res.recommendedAction).toBe('string');
+  });
+
   test('AI lead summary returns summary and identified sales opportunities', async () => {
     const result = await aiService.summarizeLead(testLeadId, orgId);
     expect(result).toBeDefined();
@@ -90,3 +102,4 @@ describe('AI Sales Assistant Service & Tenant Isolation Unit Tests', () => {
     await expect(aiService.scoreLead(testLeadId, otherOrgId)).rejects.toThrow();
   });
 });
+

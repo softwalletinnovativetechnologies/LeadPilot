@@ -6,14 +6,27 @@ const User = require('../models/User');
 const PipelineConfig = require('../models/PipelineConfig');
 
 async function getOrCreatePipelineConfig(organizationId) {
-  let config = await PipelineConfig.findOne({ organizationId });
-  if (!config) {
-    config = await PipelineConfig.create({
-      organizationId,
-      stages: PipelineConfig.getDefaultStages()
-    });
+  try {
+    let config = await PipelineConfig.findOne({ organizationId });
+    if (!config) {
+      config = await PipelineConfig.findOneAndUpdate(
+        { organizationId },
+        {
+          $setOnInsert: {
+            organizationId,
+            stages: PipelineConfig.getDefaultStages()
+          }
+        },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
+    }
+    return config;
+  } catch (error) {
+    if (error.code === 11000) {
+      return await PipelineConfig.findOne({ organizationId });
+    }
+    throw error;
   }
-  return config;
 }
 
 function buildFilterQuery(req) {

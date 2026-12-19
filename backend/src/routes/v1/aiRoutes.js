@@ -10,6 +10,11 @@ router.use(checkSubscriptionStatus);
 router.use(aiRateLimiter());
 
 router.get('/insights', aiController.getSalesInsights);
+router.get('/lead-scoring', aiController.getScoredLeads);
+router.get('/lead-scoring/insights', aiController.getOrganizationScoringInsights);
+router.get('/lead-scoring/:leadId', aiController.getLeadPredictiveScore);
+router.post('/lead-scoring/:leadId/recalculate', aiController.recalculateLeadScore);
+
 router.post('/leads/:id/score', aiController.scoreLead);
 router.post('/leads/:id/summary', aiController.summarizeLead);
 router.post('/leads/:id/next-action', aiController.suggestNextAction);
