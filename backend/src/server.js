@@ -17,6 +17,8 @@ const productRoutes = require('./routes/v1/productRoutes');
 const proposalRoutes = require('./routes/v1/proposalRoutes');
 const proposalPublicRoutes = require('./routes/proposalPublicRoutes');
 
+const workflowRoutes = require('./routes/v1/workflowRoutes');
+
 const analyticsRoutes = require('./routes/v1/analyticsRoutes');
 const aiRoutes = require('./routes/v1/aiRoutes');
 
@@ -55,6 +57,9 @@ app.use(express.json());
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/organizations', organizationRoutes);
 app.use('/api/v1/leads', leadRoutes);
+app.use('/api/v1/workflows', workflowRoutes);
+app.use('/api/workflows', workflowRoutes);
+
 app.use('/api/v1/subscriptions', subscriptionRoutes);
 app.use('/api/v1/pipeline', pipelineRoutes);
 app.use('/api/v1/tasks', taskRoutes);

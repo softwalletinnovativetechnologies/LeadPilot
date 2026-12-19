@@ -1,6 +1,8 @@
 import React from 'react';
 import { 
   LayoutDashboard, Users, Kanban, CheckSquare, FileText, 
+  GitBranch,
+
   Building2, BarChart3, Settings as SettingsIcon, LogOut, 
   Search, Bell, ChevronDown, Filter, UserCheck, User,
   CheckCircle2, XCircle, AlertCircle, Loader2, Sparkles
@@ -10,6 +12,8 @@ import {
 export function Sidebar({ activePage, setActivePage, onLogout }) {
   const navItems = [
     { id: 'ai-assistant', label: 'AI Sales Assistant', icon: Sparkles },
+    { id: 'workflows', label: 'Workflow Automations', icon: GitBranch },
+
 
     { id: 'dashboard', label: 'Main Dashboard', icon: LayoutDashboard },
     { id: 'leads', label: 'Leads', icon: Users },
