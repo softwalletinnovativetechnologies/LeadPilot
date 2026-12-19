@@ -2,6 +2,8 @@ const axios = require('axios');
 const Lead = require('../models/Lead');
 const Task = require('../models/Task');
 const Proposal = require('../models/Proposal');
+const CopilotConversation = require('../models/CopilotConversation');
+
 
 /**
  * AI Service Layer for LeadPilot
@@ -321,6 +323,101 @@ class AIService {
       body: `Hi ${firstName},\n\nI hope you're having a productive week at ${company}.\n\nI'm following up on our previous conversation regarding ${product}. ${customContext ? `\n\n${customContext}\n` : ''}\nWould you have 10 minutes this week for a brief sync?\n\nBest regards,\nSales Team`
     };
   }
+  /**
+   * 6. Copilot Chat & Conversations Management
+   */
+  async chatWithCopilot(conversationId, message, organizationId, userId) {
+    let conversation;
+    if (conversationId && mongoose.Types.ObjectId.isValid(conversationId)) {
+      conversation = await CopilotConversation.findOne({ _id: conversationId, organizationId, userId });
+    }
+
+    if (!conversation) {
+      const title = message.length > 30 ? message.substring(0, 30) + '...' : message;
+      conversation = await CopilotConversation.create({
+        organizationId,
+        userId,
+        title,
+        messages: []
+      });
+    }
+
+    conversation.messages.push({
+      role: 'user',
+      content: message,
+      timestamp: new Date()
+    });
+
+    const leads = await Lead.find({ organizationId }).limit(25).sort({ updatedAt: -1 });
+    const tasks = await Task.find({ organizationId, status: { $ne: 'completed' } }).limit(20);
+    const proposals = await Proposal.find({ organizationId }).limit(10);
+
+    const crmContextSummary = {
+      totalLeads: leads.length,
+      highPriorityLeads: leads.filter(l => l.priority === 'high' || l.priority === 'urgent').map(l => ({ name: l.name, company: l.companyName || l.company, status: l.leadStatus, value: l.expectedDealValue || l.value || 0 })),
+
+
+      unassignedLeads: leads.filter(l => !l.assignedTo).length,
+      pendingTasksCount: tasks.length,
+      recentProposals: proposals.map(p => ({ title: p.title, status: p.status, amount: p.finalAmount }))
+    };
+
+    let aiResponseText = '';
+    const systemPrompt = `You are LeadPilot AI Sales Copilot, an expert multi-tenant sales CRM assistant. You have secure access to the organization's authorized CRM data. Provide helpful, concise, actionable sales advice, pipeline analysis, and lead insights. Never expose data across tenants.`;
+
+    if (!this.isConfigured()) {
+      aiResponseText = this.fallbackCopilotChat(message, crmContextSummary);
+    } else {
+      const historyExcerpt = conversation.messages.slice(-6).map(m => `${m.role}: ${m.content}`).join('\n');
+      const prompt = `Authorized CRM Context: ${JSON.stringify(crmContextSummary)}\n\nConversation History:\n${historyExcerpt}\n\nUser Question: ${message}\n\nProvide a professional, direct, and actionable sales copilot response.`;
+      try {
+        const raw = await this.callLLM(prompt, systemPrompt);
+        if (this.provider === 'anthropic') {
+          aiResponseText = raw;
+        } else {
+          try {
+            const parsed = JSON.parse(raw);
+            aiResponseText = parsed.response || parsed.answer || parsed.message || raw;
+          } catch (e) {
+            aiResponseText = raw;
+          }
+        }
+      } catch (err) {
+        aiResponseText = this.fallbackCopilotChat(message, crmContextSummary);
+      }
+    }
+
+    conversation.messages.push({
+      role: 'assistant',
+      content: aiResponseText,
+      timestamp: new Date()
+    });
+    conversation.updatedAt = new Date();
+    await conversation.save();
+
+    return {
+      conversationId: conversation._id,
+      title: conversation.title,
+      messages: conversation.messages,
+      reply: aiResponseText
+    };
+  }
+
+  fallbackCopilotChat(message, ctx) {
+    const msgLower = message.toLowerCase();
+    if (msgLower.includes('priority') || msgLower.includes('highest')) {
+      const top = ctx.highPriorityLeads.slice(0, 3);
+      return `Here are your highest-priority leads currently in your pipeline:\n${top.length > 0 ? top.map(l => `- **${l.name}** (${l.company || 'Direct'}): $${l.value.toLocaleString()} [Status: ${l.status}]`).join('\n') : 'No high priority leads currently flagged.'}\n\nWould you like me to draft a follow-up email or suggest next actions for any of these leads?`;
+    }
+    if (msgLower.includes('follow') || msgLower.includes('overdue') || msgLower.includes('next')) {
+      return `You currently have **${ctx.pendingTasksCount} pending tasks** in your sales queue. Based on recent lead engagement, I recommend prioritizing discovery calls for new inbound leads and checking in on active proposals.`;
+    }
+    if (msgLower.includes('pipeline') || msgLower.includes('performance') || msgLower.includes('summarize')) {
+      return `**Sales Pipeline Summary:**\n- Total Active Leads: ${ctx.totalLeads}\n- High Priority Deals: ${ctx.highPriorityLeads.length}\n- Pending Interaction Tasks: ${ctx.pendingTasksCount}\n- Recent Proposals: ${ctx.recentProposals.length}\n\nYour pipeline velocity is healthy. Focus on closing deals in the proposal stage this week.`;
+    }
+    return `I am your LeadPilot AI Sales Copilot. I have analyzed your organization's ${ctx.totalLeads} CRM records. How can I assist you with lead qualification, pipeline analysis, or drafting sales emails today?`;
+  }
+
 
   /**
    * 5. Sales Insights
@@ -355,3 +452,5 @@ class AIService {
     };
   }
 }
+module.exports = new AIService();
+

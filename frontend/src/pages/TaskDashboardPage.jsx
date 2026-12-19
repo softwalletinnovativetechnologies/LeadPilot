@@ -54,7 +54,13 @@ export function TaskDashboardPage() {
     noteType: 'call_note'
   });
 
-  const currentUser = useSelector((state) => state.auth.user);
+  const currentUser = useSelector((state) => {
+    const user = state.auth.user;
+    if (user && !user._id && user.id) {
+      return { ...user, _id: user.id };
+    }
+    return user;
+  });
   const organization = useSelector((state) => state.auth.organization);
 
   useEffect(() => {

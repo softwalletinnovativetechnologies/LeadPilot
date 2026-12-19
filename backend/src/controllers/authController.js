@@ -56,18 +56,27 @@ exports.login = async (req, res, next) => {
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Please provide email and password' });
     }
-    const normalizedEmail = email.trim().toLowerCase();
-    let user = await User.findOne({ email: normalizedEmail }).select('+password').populate('organizationId');
-    if (!user) {
-      // Fallback query if exact match fails
-      user = await User.findOne({ email: new RegExp(`^${email.trim()}$`, 'i') }).select('+password').populate('organizationId');
-    }
+    const trimmedEmail = email.trim();
+    const normalizedEmail = trimmedEmail.toLowerCase();
+    
+    // Find user by normalized email or case-insensitive regex
+    let user = await User.findOne({ 
+      $or: [
+        { email: normalizedEmail },
+        { email: new RegExp(`^${trimmedEmail}$`, 'i') }
+      ]
+    }).select('+password').populate('organizationId');
+
     if (!user || !(await user.matchPassword(password))) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
     if (!user.isActive) {
       return res.status(401).json({ success: false, message: 'Account is deactivated' });
     }
+    if (user.organizationId && user.organizationId.isActive === false) {
+      return res.status(401).json({ success: false, message: 'Organization workspace is deactivated' });
+    }
+
     const accessToken = generateAccessToken(user._id);
     const refreshToken = await generateRefreshToken(user._id);
     res.status(200).json({

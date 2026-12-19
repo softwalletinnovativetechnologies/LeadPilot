@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import { 
   Bot, Sparkles, TrendingUp, AlertTriangle, CheckCircle, Clock, 
   Send, Copy, RefreshCw, FileText, ArrowRight, ShieldCheck, 
@@ -7,6 +8,13 @@ import {
 import api from '../services/api';
 
 export function AiSalesAssistantPage() {
+  const currentUser = useSelector((state) => {
+    const user = state.auth.user;
+    if (user && !user._id && user.id) {
+      return { ...user, _id: user.id };
+    }
+    return user;
+  });
   const [leads, setLeads] = useState([]);
   const [selectedLeadId, setSelectedLeadId] = useState('');
   const [salesInsights, setSalesInsights] = useState(null);
@@ -311,12 +319,17 @@ export function AiSalesAssistantPage() {
                   </p>
                   <button 
                     onClick={() => {
+                      if (!currentUser || !currentUser._id) {
+                        alert('Error: Authenticated user ID not found. Please log in again.');
+                        return;
+                      }
                       const title = nextActionData.recommendedAction;
                       api.post('/tasks', {
                         title,
                         taskType: nextActionData.actionType,
                         relatedLead: selectedLeadId,
                         priority: 'high',
+                        assignedTo: currentUser._id,
                         dueDate: new Date(Date.now() + 86400000).toISOString()
                       }).then(() => alert('Task successfully created from AI recommendation!'))
                         .catch(err => alert('Error creating task: ' + (err.response?.data?.message || err.message)));
