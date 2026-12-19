@@ -1,3 +1,5 @@
+const { triggerWorkflows } = require('../services/workflowExecutionEngine');
+
 const Lead = require('../models/Lead');
 const User = require('../models/User');
 
@@ -391,6 +393,14 @@ exports.createLead = async (req, res, next) => {
     res.status(201).json({ success: true, message: 'Lead created successfully', data: populatedLead });
   } catch (error) {
     next(error);
+
+    // Trigger workflows for Lead Created
+    try {
+      await triggerWorkflows('LEAD_CREATED', req.organizationId, lead._id);
+    } catch (workflowErr) {
+      console.error('Workflow execution error for LEAD_CREATED:', workflowErr);
+    }
+
   }
 };
 
@@ -486,6 +496,23 @@ exports.updateLead = async (req, res, next) => {
       performedBy: req.user.id,
       timestamp: new Date()
     });
+
+
+    // Trigger workflow events based on update type
+    try {
+      await triggerWorkflows('LEAD_UPDATED', req.organizationId, lead._id);
+      if (updates.leadStatus || updates.status) {
+        await triggerWorkflows('LEAD_STAGE_CHANGED', req.organizationId, lead._id);
+      }
+      if (updates.assignedSalesRepresentative || updates.assignedTo) {
+        await triggerWorkflows('LEAD_ASSIGNED', req.organizationId, lead._id);
+      }
+      if (updates.priority) {
+        await triggerWorkflows('LEAD_SCORE_CHANGED', req.organizationId, lead._id);
+      }
+    } catch (workflowErr) {
+      console.error('Workflow execution error for lead update:', workflowErr);
+    }
 
     await lead.save();
     lead = await Lead.findById(lead._id)

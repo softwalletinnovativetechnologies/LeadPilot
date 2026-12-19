@@ -12,6 +12,8 @@ import {
 } from './pages/CrmPages';
 import { AiSalesAssistantPage } from './pages/AiSalesAssistantPage';
 import { TaskDashboardPage } from './pages/TaskDashboardPage';
+import { WorkflowAutomationPage } from './pages/WorkflowAutomationPage';
+
 import { 
   SuperAdminLayout, SuperAdminOverview, SuperAdminOrganizations, 
   SuperAdminUsers, SuperAdminSubscriptions, SuperAdminAnalytics, SuperAdminAuditLogs 
@@ -80,6 +82,8 @@ export function AppContent() {
       case 'dashboard': return <DashboardMain />;
       case 'leads': return <LeadsPage />;
       case 'pipeline': return <SalesPipeline />;
+      case 'workflows': return <WorkflowAutomationPage />;
+
       case 'tasks': return <TaskDashboardPage />;
       case 'proposals': return <ProposalsPage />;
       case 'ai-assistant': return <AiSalesAssistantPage />;
