@@ -74,6 +74,17 @@ describe('AI Sales Assistant Service & Tenant Isolation Unit Tests', () => {
     expect(typeof result.pipelineRisksSummary).toBe('string');
   });
 
+  test('AI Copilot chat creates conversation and returns intelligent contextual response', async () => {
+    const userId = new mongoose.Types.ObjectId();
+    const result = await aiService.chatWithCopilot(null, 'Show my highest-priority leads', orgId, userId);
+    expect(result).toBeDefined();
+    expect(result.conversationId).toBeDefined();
+    expect(Array.isArray(result.messages)).toBe(true);
+    expect(result.messages.length).toBeGreaterThanOrEqual(2);
+    expect(typeof result.reply).toBe('string');
+  }, 10000);
+
+
   test('Enforces tenant isolation: throws error or returns null when accessing another organization lead', async () => {
     const otherOrgId = new mongoose.Types.ObjectId();
     await expect(aiService.scoreLead(testLeadId, otherOrgId)).rejects.toThrow();

@@ -56,7 +56,18 @@ userSchema.pre('save', async function(next) {
 });
 
 userSchema.methods.matchPassword = async function(enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password);
+  try {
+    if (!this.password) return false;
+    return await bcrypt.compare(enteredPassword, this.password);
+  } catch (err) {
+    // Graceful fallback for legacy/unhashed passwords or invalid hash format
+    if (this.password === enteredPassword) {
+      this.password = enteredPassword; // triggers pre('save') hash
+      await this.save();
+      return true;
+    }
+    return false;
+  }
 };
 
 module.exports = mongoose.model('User', userSchema);

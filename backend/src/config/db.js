@@ -29,7 +29,7 @@ const seedDefaultUsers = async () => {
     ];
 
     for (const acc of defaultAccounts) {
-      let existing = await User.findOne({ email: acc.email });
+      let existing = await User.findOne({ email: acc.email }).select('+password');
       if (!existing) {
         await User.create(acc);
         console.log(`Seeded default user: ${acc.email} (${acc.role}) in DB: ${mongoose.connection.name}`);
