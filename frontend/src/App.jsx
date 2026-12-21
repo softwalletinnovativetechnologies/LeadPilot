@@ -13,6 +13,8 @@ import {
 import { AiSalesAssistantPage } from './pages/AiSalesAssistantPage';
 import { TaskDashboardPage } from './pages/TaskDashboardPage';
 import { WorkflowAutomationPage } from './pages/WorkflowAutomationPage';
+import { RevenueForecastPage } from './pages/RevenueForecast/RevenueForecastPage';
+
 
 import { 
   SuperAdminLayout, SuperAdminOverview, SuperAdminOrganizations, 
@@ -82,6 +84,8 @@ export function AppContent() {
       case 'dashboard': return <DashboardMain />;
       case 'leads': return <LeadsPage />;
       case 'pipeline': return <SalesPipeline />;
+      case 'revenue-forecast': return <RevenueForecastPage />;
+
       case 'workflows': return <WorkflowAutomationPage />;
 
       case 'tasks': return <TaskDashboardPage />;

@@ -1,8 +1,7 @@
 import React from 'react';
 import { 
   LayoutDashboard, Users, Kanban, CheckSquare, FileText, 
-  GitBranch,
-
+  GitBranch, TrendingUp,
   Building2, BarChart3, Settings as SettingsIcon, LogOut, 
   Search, Bell, ChevronDown, Filter, UserCheck, User,
   CheckCircle2, XCircle, AlertCircle, Loader2, Sparkles
@@ -12,6 +11,7 @@ import {
 export function Sidebar({ activePage, setActivePage, onLogout }) {
   const navItems = [
     { id: 'ai-assistant', label: 'AI Sales Assistant', icon: Sparkles },
+    { id: 'revenue-forecast', label: 'Revenue Forecasting', icon: TrendingUp },
     { id: 'workflows', label: 'Workflow Automations', icon: GitBranch },
 
 
@@ -26,6 +26,7 @@ export function Sidebar({ activePage, setActivePage, onLogout }) {
     { id: 'profile', label: 'User Profile', icon: User },
     { id: 'settings', label: 'Settings', icon: SettingsIcon },
   ];
+
 
   return (
     <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col h-screen border-r border-slate-800">

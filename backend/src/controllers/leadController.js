@@ -292,15 +292,56 @@ exports.importLeads = async (req, res, next) => {
   }
 };
 exports.createLead = async (req, res, next) => {
+  let createdLeadId = null;
   try {
     const {
       name, companyName, company, email, phone, alternatePhone, website, industry, designation,
       leadSource, source, leadStatus, status, interestedProductService, expectedDealValue, value,
-      priority, assignedSalesRepresentative, assignedTo, tags, address, notes
+      probability, expectedClosingDate, priority, assignedSalesRepresentative, assignedTo, tags, address, notes
     } = req.body;
 
     if (!name) {
       return res.status(400).json({ success: false, message: 'Lead name is required' });
+    }
+
+    // Validate expectedDealValue
+    const rawValue = expectedDealValue !== undefined ? expectedDealValue : value;
+    let finalValue = 0;
+    if (rawValue !== undefined && rawValue !== null && rawValue !== '') {
+      finalValue = Number(rawValue);
+      if (isNaN(finalValue) || finalValue < 0) {
+        return res.status(400).json({ success: false, message: 'Expected deal value must be a valid non-negative number' });
+      }
+    }
+
+    // Validate probability
+    let finalProbability = 10;
+    if (probability !== undefined && probability !== null && probability !== '') {
+      finalProbability = Number(probability);
+      if (isNaN(finalProbability) || finalProbability < 0 || finalProbability > 100) {
+        return res.status(400).json({ success: false, message: 'Probability must be a number between 0 and 100' });
+      }
+    }
+
+    // Validate expectedClosingDate
+    let finalClosingDate = null;
+    if (expectedClosingDate !== undefined && expectedClosingDate !== null && expectedClosingDate !== '') {
+      const parsedDate = new Date(expectedClosingDate);
+      if (isNaN(parsedDate.getTime())) {
+        return res.status(400).json({ success: false, message: 'Expected closing date must be a valid date' });
+      }
+      finalClosingDate = parsedDate;
+    }
+
+    // Validate assignedSalesRepresentative / assignedTo organization scoping
+    const assigneeInput = assignedSalesRepresentative || assignedTo;
+    let finalAssigned = req.user.id;
+    if (assigneeInput) {
+      const assigneeUser = await User.findOne({ _id: assigneeInput, organizationId: req.organizationId });
+      if (!assigneeUser) {
+        return res.status(400).json({ success: false, message: 'Assigned sales representative does not exist or does not belong to your organization' });
+      }
+      finalAssigned = assigneeUser._id;
     }
 
     const nEmail = normalizeEmail(email);
@@ -330,11 +371,9 @@ exports.createLead = async (req, res, next) => {
       });
     }
 
-    const finalAssigned = assignedSalesRepresentative || assignedTo || req.user.id;
     const finalCompany = companyName || company || '';
     const finalStatus = leadStatus || status || 'new';
     const finalSource = leadSource || source || 'website';
-    const finalValue = expectedDealValue !== undefined ? expectedDealValue : (value || 0);
 
     const leadData = {
       organizationId: req.organizationId,
@@ -356,6 +395,8 @@ exports.createLead = async (req, res, next) => {
       interestedProductService,
       expectedDealValue: finalValue,
       value: finalValue,
+      probability: finalProbability,
+      expectedClosingDate: finalClosingDate,
       priority: priority || 'medium',
       assignedSalesRepresentative: finalAssigned,
       assignedTo: finalAssigned,
@@ -385,14 +426,7 @@ exports.createLead = async (req, res, next) => {
     }
 
     const lead = await Lead.create(leadData);
-    const populatedLead = await Lead.findById(lead._id)
-      .populate('assignedSalesRepresentative', 'name email avatar')
-      .populate('assignedTo', 'name email avatar')
-      .populate('createdBy', 'name email');
-
-    res.status(201).json({ success: true, message: 'Lead created successfully', data: populatedLead });
-  } catch (error) {
-    next(error);
+    createdLeadId = lead._id;
 
     // Trigger workflows for Lead Created
     try {
@@ -401,6 +435,14 @@ exports.createLead = async (req, res, next) => {
       console.error('Workflow execution error for LEAD_CREATED:', workflowErr);
     }
 
+    const populatedLead = await Lead.findById(lead._id)
+      .populate('assignedSalesRepresentative', 'name email avatar')
+      .populate('assignedTo', 'name email avatar')
+      .populate('createdBy', 'name email');
+
+    res.status(201).json({ success: true, message: 'Lead created successfully', data: populatedLead });
+  } catch (error) {
+    next(error);
   }
 };
 
@@ -464,6 +506,24 @@ exports.updateLead = async (req, res, next) => {
       const val = updates.expectedDealValue !== undefined ? updates.expectedDealValue : updates.value;
       lead.expectedDealValue = val;
       lead.value = val;
+    }
+    if (updates.probability !== undefined) {
+      const prob = Number(updates.probability);
+      if (isNaN(prob) || prob < 0 || prob > 100) {
+        return res.status(400).json({ success: false, message: 'Probability must be a number between 0 and 100' });
+      }
+      lead.probability = prob;
+    }
+    if (updates.expectedClosingDate !== undefined) {
+      if (updates.expectedClosingDate === null || updates.expectedClosingDate === '') {
+        lead.expectedClosingDate = null;
+      } else {
+        const parsedDate = new Date(updates.expectedClosingDate);
+        if (isNaN(parsedDate.getTime())) {
+          return res.status(400).json({ success: false, message: 'Expected closing date must be a valid date' });
+        }
+        lead.expectedClosingDate = parsedDate;
+      }
     }
     if (updates.priority !== undefined) lead.priority = updates.priority;
 

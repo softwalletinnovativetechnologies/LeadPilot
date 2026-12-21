@@ -65,6 +65,10 @@ app.use('/api/v1/pipeline', pipelineRoutes);
 app.use('/api/v1/tasks', taskRoutes);
 app.use('/api/v1/products', productRoutes);
 app.use('/api/v1/analytics', analyticsRoutes);
+const revenueForecastRoutes = require('./routes/v1/revenueForecastRoutes');
+app.use('/api/v1/revenue-forecast', revenueForecastRoutes);
+app.use('/api/revenue-forecast', revenueForecastRoutes);
+
 app.use('/api/v1/ai', aiRoutes);
 app.use('/api/ai', aiRoutes);
 
