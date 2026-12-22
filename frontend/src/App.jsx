@@ -14,7 +14,7 @@ import { AiSalesAssistantPage } from './pages/AiSalesAssistantPage';
 import { TaskDashboardPage } from './pages/TaskDashboardPage';
 import { WorkflowAutomationPage } from './pages/WorkflowAutomationPage';
 import { RevenueForecastPage } from './pages/RevenueForecast/RevenueForecastPage';
-
+import { Homepage, AiChatbotWidget } from './components/HomepageAndChatbot';
 
 import { 
   SuperAdminLayout, SuperAdminOverview, SuperAdminOrganizations, 
@@ -22,7 +22,7 @@ import {
 } from './components/SuperAdminLayout';
 
 export function AppContent() {
-  const [authView, setAuthView] = useState('login'); // 'login' | 'register' | 'forgot' | 'reset'
+  const [authView, setAuthView] = useState('homepage'); // 'homepage' | 'login' | 'register' | 'forgot' | 'reset'
   const [activePage, setActivePage] = useState('dashboard');
   const [superAdminTab, setSuperAdminTab] = useState('overview');
   const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
@@ -34,6 +34,14 @@ export function AppContent() {
     if (authView === 'register') {
       return <Register onSwitchToLogin={() => setAuthView('login')} />;
     }
+    if (authView === 'login') {
+      return (
+        <Login 
+          onSwitchToRegister={() => setAuthView('register')} 
+          onSwitchToForgot={() => setAuthView('forgot')} 
+        />
+      );
+    }
     if (authView === 'forgot') {
       return <ForgotPassword onSwitchToLogin={() => setAuthView('login')} onSwitchToReset={() => setAuthView('reset')} />;
     }
@@ -41,19 +49,19 @@ export function AppContent() {
       return <ResetPassword onSwitchToLogin={() => setAuthView('login')} />;
     }
     return (
-      <Login 
-        onSwitchToRegister={() => setAuthView('register')} 
-        onSwitchToForgot={() => setAuthView('forgot')} 
+      <Homepage 
+        onNavigateLogin={() => setAuthView('login')}
+        onNavigateRegister={() => setAuthView('register')}
       />
     );
   }
 
   const handleLogout = () => {
     dispatch(logout());
-    setAuthView('login');
+    setAuthView('homepage');
   };
 
-  // If authenticated user is SUPER_ADMIN, render the Super Admin Dashboard Layout
+  // If authenticated user is SUPER_ADMIN, render Super Admin Dashboard Layout + Chatbot
   if (user?.role === 'SUPER_ADMIN') {
     const renderSuperAdminTab = () => {
       switch (superAdminTab) {
@@ -75,6 +83,7 @@ export function AppContent() {
         setActiveTab={setSuperAdminTab}
       >
         {renderSuperAdminTab()}
+        <AiChatbotWidget />
       </SuperAdminLayout>
     );
   }
@@ -85,13 +94,10 @@ export function AppContent() {
       case 'leads': return <LeadsPage />;
       case 'pipeline': return <SalesPipeline />;
       case 'revenue-forecast': return <RevenueForecastPage />;
-
       case 'workflows': return <WorkflowAutomationPage />;
-
       case 'tasks': return <TaskDashboardPage />;
       case 'proposals': return <ProposalsPage />;
       case 'ai-assistant': return <AiSalesAssistantPage />;
-
       case 'customers': return <CustomersPage />;
       case 'analytics': return <AnalyticsPage />;
       case 'team': return <TeamManagementPage />;
@@ -110,6 +116,7 @@ export function AppContent() {
       onLogout={handleLogout}
     >
       {renderPage()}
+      <AiChatbotWidget />
     </DashboardLayout>
   );
 }
@@ -121,4 +128,5 @@ export default function App() {
     </Provider>
   );
 }
+
 

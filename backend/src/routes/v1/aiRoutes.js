@@ -25,5 +25,28 @@ router.get('/copilot/conversations', aiController.getConversations);
 router.get('/copilot/conversations/:id', aiController.getConversationById);
 router.delete('/copilot/conversations/:id', aiController.deleteConversation);
 
+// Chatbot endpoint required by specification: POST /api/v1/chatbot/message
+router.post('/chatbot/message', async (req, res, next) => {
+  try {
+    const { message, conversationId } = req.body;
+    const organizationId = req.organizationId;
+    const userId = req.user._id;
+
+    if (!message || !message.trim()) {
+      return res.status(400).json({ success: false, message: 'Message content is required' });
+    }
+
+    const result = await require('../../services/aiService').chatWithCopilot(conversationId, message, organizationId, userId);
+    res.status(200).json({
+      success: true,
+      reply: result.reply,
+      conversationId: result.conversationId,
+      title: result.title
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 module.exports = router;
+
